@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#080d18">
+  <title>Sentinel — File Integrity Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-glow"></div>
+    <div class="auth-brand"><span class="brand-mark">S</span><span>SENTINEL<span class="brand-light"> / FIM</span></span></div>
+    <div class="auth-card">
+      <div class="eyebrow"><span class="pulse-dot"></span><span data-i18n="secure_workspace">SECURE WORKSPACE</span></div>
+      <h1 data-i18n="welcome">Integrity you<br>can <em>verify.</em></h1>
+      <p class="auth-copy" data-i18n="welcome_copy">Monitor file changes, verify SHA-256 fingerprints, and keep every action accountable.</p>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth-mode="login" data-i18n="login">Sign in</button>
+        <button class="auth-tab" data-auth-mode="register" data-i18n="register">Create account</button>
+      </div>
+      <form id="auth-form">
+        <label for="username" data-i18n="username">Username</label>
+        <input id="username" name="username" autocomplete="username" minlength="3" maxlength="48" required>
+        <label for="password" data-i18n="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="10" required>
+        <p id="auth-hint" class="field-hint" data-i18n="password_hint">Use at least 10 characters.</p>
+        <div id="setup-token-field" class="hidden">
+          <label for="setup-token" data-i18n="setup_token">Administrator setup token</label>
+          <input id="setup-token" name="setup-token" type="password" autocomplete="off">
+          <p class="field-hint" data-i18n="setup_token_hint">Use the one-time token configured by the service operator.</p>
+        </div>
+        <button class="button button-primary auth-submit" type="submit"><span data-i18n="continue">Continue securely</span><span aria-hidden="true">↗</span></button>
+        <p id="first-admin-note" class="first-admin-note" data-i18n="first_admin">The first account created becomes the administrator.</p>
+      </form>
+      <div class="auth-foot"><span class="lock-icon">◈</span><span data-i18n="encrypted_session">Encrypted session · Protected by CSRF</span></div>
+    </div>
+    <div class="auth-language"><button class="language-switch">ҚАЗ / РУС</button></div>
+  </section>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><span class="brand-mark">S</span><span>SENTINEL<span class="brand-light"> / FIM</span></span><button class="mobile-close" id="close-sidebar">×</button></div>
+      <div class="workspace-label" data-i18n="workspace">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-view="dashboard"><span class="nav-icon">◫</span><span data-i18n="dashboard">Dashboard</span><span class="nav-active"></span></button>
+        <button class="nav-link" data-view="files"><span class="nav-icon">▤</span><span data-i18n="file_manager">File manager</span></button>
+        <button class="nav-link" data-view="integrity"><span class="nav-icon">⌁</span><span data-i18n="integrity">Integrity monitor</span></button>
+        <button class="nav-link" data-view="logs"><span class="nav-icon">≋</span><span data-i18n="activity_logs">Activity logs</span></button>
+        <button class="nav-link" data-view="alerts"><span class="nav-icon">♧</span><span data-i18n="security_alerts">Security alerts</span><span id="alert-count" class="nav-count hidden">0</span></button>
+        <button class="nav-link admin-only hidden" data-view="users"><span class="nav-icon">♙</span><span data-i18n="user_management">User management</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-card"><div class="storage-heading"><span data-i18n="integrity_engine">INTEGRITY ENGINE</span><span class="online-dot"></span></div><div class="engine-state" data-i18n="engine_active">Active monitoring</div><div class="engine-meta"><span>SHA-256</span><span>·</span><span data-i18n="interval">60s interval</span></div><div class="engine-line"><span></span></div></div>
+        <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span><span data-i18n="settings">Settings</span></button>
+        <div class="profile-row"><div class="avatar" id="user-avatar">U</div><div class="profile-copy"><strong id="user-name">User</strong><span id="user-role">USER</span></div><button id="logout-button" class="icon-button" title="Sign out" aria-label="Sign out">↗</button></div>
+      </div>
+    </aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+    <main class="main-content">
+      <header class="topbar"><button id="menu-button" class="icon-button mobile-menu" aria-label="Open menu">☰</button><div class="breadcrumb"><span data-i18n="workspace">WORKSPACE</span><span class="crumb-slash">/</span><strong id="page-title">Dashboard</strong></div><div class="topbar-actions"><div class="system-status"><span class="pulse-dot"></span><span data-i18n="system_operational">SYSTEM OPERATIONAL</span></div><button class="language-switch top-language">ҚАЗ / РУС</button><button id="header-scan" class="button button-quiet"><span>⟳</span><span data-i18n="run_scan">Run scan</span></button></div></header>
+      <div class="content-wrap">
+        <section id="view-dashboard" class="view active">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="overview">OVERVIEW</div><h1 data-i18n="security_overview">Security overview</h1><p data-i18n="overview_copy">A live view of your protected files and system activity.</p></div><div class="heading-meta"><span class="live-pill"><span class="pulse-dot"></span><span data-i18n="live_monitoring">LIVE MONITORING</span></span><span id="last-updated">—</span></div></div>
+          <div class="stat-grid">
+            <article class="stat-card"><div class="stat-top"><span data-i18n="total_files">TOTAL FILES</span><span class="stat-icon cyan">▤</span></div><div class="stat-value" id="stat-total">0</div><div class="stat-foot"><span class="stat-indicator">●</span><span data-i18n="tracked_assets">Tracked assets</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span data-i18n="safe_files">SAFE FILES</span><span class="stat-icon green">✓</span></div><div class="stat-value" id="stat-safe">0</div><div class="stat-foot"><span class="stat-indicator green-text">●</span><span data-i18n="baseline_match">Baseline match</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span data-i18n="modified_files">MODIFIED FILES</span><span class="stat-icon amber">⌁</span></div><div class="stat-value" id="stat-modified">0</div><div class="stat-foot"><span class="stat-indicator amber-text">●</span><span data-i18n="change_detected">Change detected</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span data-i18n="deleted_files">DELETED FILES</span><span class="stat-icon red">×</span></div><div class="stat-value" id="stat-deleted">0</div><div class="stat-foot"><span class="stat-indicator red-text">●</span><span data-i18n="missing_assets">Missing assets</span></div></article>
+            <article class="stat-card alert-stat"><div class="stat-top"><span data-i18n="security_alerts">SECURITY ALERTS</span><span class="stat-icon amber">!</span></div><div class="stat-value" id="stat-alerts">0</div><div class="stat-foot"><span class="stat-indicator amber-text">●</span><span data-i18n="events_need_attention">Events need attention</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span data-i18n="total_users">TOTAL USERS</span><span class="stat-icon blue">♙</span></div><div class="stat-value" id="stat-users">0</div><div class="stat-foot"><span class="stat-indicator">●</span><span data-i18n="authorized_accounts">Authorized accounts</span></div></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel chart-panel"><div class="panel-heading"><div><h2 data-i18n="integrity_status">Integrity status</h2><p data-i18n="integrity_status_copy">Current state across monitored assets</p></div><span class="panel-chip">SHA-256</span></div><div class="chart-body"><div class="donut-wrap"><div id="donut-chart" class="donut-chart"><div class="donut-center"><strong id="donut-total">0</strong><span data-i18n="files">FILES</span></div></div></div><div id="chart-legend" class="chart-legend"></div></div></article>
+            <article class="panel activity-panel"><div class="panel-heading"><div><h2 data-i18n="recent_activity">Recent activity</h2><p data-i18n="recent_activity_copy">Latest recorded system events</p></div><button class="text-button" data-go="logs"><span data-i18n="view_all">View all</span> ↗</button></div><div id="recent-list" class="activity-list"></div></article>
+          </div>
+          <article class="panel monitored-panel"><div class="panel-heading"><div><h2 data-i18n="monitored_assets">Monitored assets</h2><p data-i18n="monitored_assets_copy">Files with real-time integrity status</p></div><button class="text-button" data-go="files"><span data-i18n="all_files">All files</span> ↗</button></div><div class="table-wrap"><table><thead><tr><th data-i18n="file_name">FILE NAME</th><th data-i18n="fingerprint">SHA-256 FINGERPRINT</th><th data-i18n="owner">OWNER</th><th data-i18n="status">STATUS</th></tr></thead><tbody id="dashboard-files"></tbody></table></div></article>
+        </section>
+        <section id="view-files" class="view">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="asset_control">ASSET CONTROL</div><h1 data-i18n="file_manager">File manager</h1><p data-i18n="file_manager_copy">Upload, inspect, download and manage protected files.</p></div><button id="upload-trigger" class="button button-primary"><span>＋</span><span data-i18n="upload_file">Upload file</span></button></div>
+          <div id="drop-zone" class="upload-zone"><input id="file-input" type="file" hidden accept=".pdf,.txt,.csv,.json,.xml,.md,.png,.jpg,.jpeg,.gif,.webp,.docx,.xlsx,.pptx"><div class="upload-symbol">↑</div><div><strong data-i18n="drop_files">Drop files here to protect</strong><span data-i18n="drop_hint">or <button id="browse-files" class="inline-button" type="button">browse</button> · Max 15 MB · SHA-256 fingerprinted</span></div><div id="upload-progress" class="upload-progress hidden"><span></span></div></div>
+          <div class="panel files-panel"><div class="panel-heading files-heading"><div><h2 data-i18n="protected_files">Protected files</h2><p id="file-count-copy">—</p></div><div class="search-wrap"><span>⌕</span><input id="file-search" type="search" data-i18n-placeholder="search_files" placeholder="Search files..."></div></div><div class="table-wrap"><table><thead><tr><th data-i18n="file_name">FILE NAME</th><th data-i18n="size">SIZE</th><th data-i18n="format">FORMAT</th><th data-i18n="uploaded">UPLOADED</th><th data-i18n="owner">OWNER</th><th data-i18n="status">STATUS</th><th></th></tr></thead><tbody id="files-table"></tbody></table><div id="files-empty" class="empty-state hidden"><span>▤</span><strong data-i18n="no_files">No files found</strong><p data-i18n="upload_first">Upload your first asset to start monitoring.</p></div></div></div>
+        </section>
+        <section id="view-integrity" class="view">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="continuous_verification">CONTINUOUS VERIFICATION</div><h1 data-i18n="integrity">Integrity monitor</h1><p data-i18n="integrity_copy">SHA-256 fingerprints checked automatically every 60 seconds.</p></div><button class="button button-primary scan-action"><span>⟳</span><span data-i18n="scan_now">Scan now</span></button></div>
+          <div class="integrity-banner"><div class="integrity-shield">⌁</div><div><strong data-i18n="integrity_engine_title">Integrity engine is active</strong><span data-i18n="integrity_engine_copy">File contents are re-hashed and compared against their upload baseline.</span></div><span class="engine-live"><span class="pulse-dot"></span><span data-i18n="monitoring">MONITORING</span></span></div>
+          <div class="panel files-panel"><div class="panel-heading"><div><h2 data-i18n="fingerprint_registry">Fingerprint registry</h2><p data-i18n="baseline_note">Original SHA-256 baseline is immutable.</p></div></div><div class="table-wrap"><table><thead><tr><th data-i18n="file_name">FILE NAME</th><th data-i18n="original_hash">ORIGINAL SHA-256</th><th data-i18n="current_hash">CURRENT SHA-256</th><th data-i18n="status">STATUS</th></tr></thead><tbody id="integrity-table"></tbody></table></div></div>
+        </section>
+        <section id="view-logs" class="view">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="audit_trail">AUDIT TRAIL</div><h1 data-i18n="activity_logs">Activity logs</h1><p data-i18n="logs_copy">An attributable, timestamped record of account and file events.</p></div><button id="export-logs" class="button button-quiet"><span>↓</span><span data-i18n="export_csv">Export CSV</span></button></div>
+          <div class="panel files-panel"><div class="panel-heading files-heading"><div><h2 data-i18n="event_history">Event history</h2><p data-i18n="unknown_actor_note">External changes are attributed to UNKNOWN, never guessed.</p></div><div class="search-wrap"><span>⌕</span><input id="log-search" type="search" data-i18n-placeholder="filter_logs" placeholder="Filter by file..."></div></div><div class="log-filters"><button class="filter-chip active" data-log-status="" data-i18n="all_events">All events</button><button class="filter-chip" data-log-status="WARNING" data-i18n="warnings">Warnings</button><button class="filter-chip" data-log-status="SAFE" data-i18n="safe">Safe</button></div><div id="logs-list" class="logs-list"></div></div>
+        </section>
+        <section id="view-alerts" class="view">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="threat_center">THREAT CENTER</div><h1 data-i18n="security_alerts">Security alerts</h1><p data-i18n="alerts_copy">Integrity anomalies and security events requiring attention.</p></div><span class="live-pill"><span class="pulse-dot"></span><span data-i18n="live_feed">LIVE FEED</span></span></div>
+          <div class="alert-summary"><span class="alert-summary-icon">!</span><div><strong id="alert-summary-count">0</strong><span data-i18n="total_warnings">total warning events</span></div></div><div id="alerts-list" class="alerts-list"></div>
+        </section>
+        <section id="view-users" class="view">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="access_control">ACCESS CONTROL</div><h1 data-i18n="user_management">User management</h1><p data-i18n="users_copy">Manage accounts and role-based permissions.</p></div></div>
+          <div class="integrity-banner"><div class="integrity-shield">♙</div><div><strong data-i18n="admin_area">Administrator area</strong><span data-i18n="admin_area_copy">Role changes are written to the activity log. Admins can manage all files.</span></div><span class="panel-chip">RBAC</span></div>
+          <div class="panel files-panel"><div class="panel-heading"><div><h2 data-i18n="registered_users">Registered users</h2><p data-i18n="least_privilege">New accounts receive the user role.</p></div></div><div class="table-wrap"><table><thead><tr><th data-i18n="user">USER</th><th data-i18n="user_id">USER ID</th><th data-i18n="role">ROLE</th><th data-i18n="joined">JOINED</th><th data-i18n="permissions">PERMISSIONS</th></tr></thead><tbody id="users-table"></tbody></table></div></div>
+        </section>
+        <section id="view-settings" class="view">
+          <div class="page-heading"><div><div class="eyebrow" data-i18n="preferences">PREFERENCES</div><h1 data-i18n="settings">Settings</h1><p data-i18n="settings_copy">Workspace security and display preferences.</p></div></div>
+          <div class="settings-grid"><article class="panel setting-card"><div class="setting-icon">◉</div><div><h2 data-i18n="monitoring_settings">Integrity monitoring</h2><p data-i18n="monitoring_settings_copy">Automatic SHA-256 scans run every 60 seconds while the service is active. Scans are also triggered by dashboard requests.</p><button class="button button-quiet scan-action"><span>⟳</span><span data-i18n="run_scan_now">Run integrity scan now</span></button></div></article><article class="panel setting-card"><div class="setting-icon">文</div><div><h2 data-i18n="language">Interface language</h2><p data-i18n="language_copy">Choose the language used across the workspace.</p><button class="button button-quiet language-switch">ҚАЗ / РУС</button></div></article><article class="panel setting-card"><div class="setting-icon">⌑</div><div><h2 data-i18n="data_protection">Data protection</h2><p data-i18n="data_protection_copy">Passwords are stored as salted secure hashes. Uploaded files are private to the authenticated application.</p><div class="security-tags"><span>CSRF</span><span>HTTPOnly</span><span>SHA-256</span><span>RBAC</span></div></div></article></div>
+        </section>
+        <footer class="app-footer"><span>◈ SENTINEL FILE INTEGRITY MONITOR</span><span data-i18n="footer_note">SHA-256 · ACCESS CONTROL · AUDIT READY</span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
