@@ -1,13 +1,3 @@
----
-title: Sentinel — File Integrity Monitor
-emoji: "\U0001F6E1"
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Sentinel — File Integrity Monitor
 
 A responsive, bilingual (English/Kazakh/Russian) file-integrity web application. Flask serves the interface and protected API; SQLAlchemy stores accounts, file metadata, SHA-256 baselines and an append-only activity history. Uploaded content is stored outside the public web directory.
